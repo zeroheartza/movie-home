@@ -276,10 +276,24 @@ def metadata_status():
     return bool(_worker and _worker.is_alive()), _tmdb_error
 
 
+def _has_metadata_work():
+    """มีหนังที่ต้องหาข้อมูล/โปสเตอร์อยู่ไหม (เงื่อนไขเดียวกับ _metadata_loop)"""
+    if (tmdb_enabled() and time.monotonic() - _tmdb_error_at > TMDB_RETRY_AFTER
+            and Movie.objects.filter(hidden=False, meta_tried=False).exists()):
+        return True
+    todo = Movie.objects.filter(hidden=False, poster='', finished=True, poster_tried=False)
+    if tmdb_enabled():
+        todo = todo.filter(meta_tried=True)
+    return todo.exists()
+
+
 def kick_metadata():
     global _worker
     with _worker_lock:
         if _worker and _worker.is_alive():
+            return
+        # ไม่มีงานก็ไม่ต้องเปิด thread — ไม่งั้นหน้าเว็บจะขึ้น "กำลังหาโปสเตอร์..." ทุกครั้งที่โหลด
+        if not _has_metadata_work():
             return
         _worker = threading.Thread(target=_metadata_loop, name='movie-metadata', daemon=True)
         _worker.start()

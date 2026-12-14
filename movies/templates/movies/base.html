@@ -64,6 +64,9 @@
   @media (max-width: 640px) {
     .bar { padding: 10px 12px; gap: 10px; }
     .bar form.find { flex: 1 1 100%; order: 3; }
+    /* เมนูขึ้นแถวของตัวเอง เลื่อนซ้าย-ขวาได้ ไม่ดันหน้าเว็บให้กว้างเกินจอ */
+    .logo { margin-right: auto; }
+    .mainnav { order: 2; flex: 1 1 100%; margin-right: 0; overflow-x: auto; white-space: nowrap; }
     input[type=search] { width: 100%; }
     .sync-label { display: none; }
     main { padding: 12px; }
@@ -77,7 +80,7 @@
     {% with name=request.resolver_match.url_name %}
     <nav class="mainnav">
       <a href="{% url 'movie_list' %}" class="{% if name == 'movie_list' or name == 'movie_detail' %}on{% endif %}">หนังทั้งหมด</a>
-      <a href="{% url 'thai_movies' %}" class="{% if name == 'thai_movies' %}on{% endif %}">🇹🇭 หนังไทย</a>
+      <a href="{% url 'thai_movies' %}" class="{% if name == 'thai_movies' %}on{% endif %}">🎞️ หนังไทย</a>
       <a href="{% url 'downloads' %}" class="{% if name == 'downloads' %}on{% endif %}">⤓ ดาวน์โหลด{% if nav_downloading %} <span class="navbadge{% if not nav_downloader_alive %} off{% endif %}" title="{% if nav_downloader_alive %}กำลังโหลด{% else %}ตัวโหลดไม่ได้ทำงาน{% endif %}">{{ nav_downloading }}</span>{% endif %}</a>
     </nav>
     {% endwith %}

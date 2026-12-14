@@ -19,9 +19,9 @@
   .dl .st.downloading, .dl .st.metadata, .dl .st.checking { background: rgba(245,165,36,.18); color: var(--warn); }
   .dl .st.seeding, .dl .st.finished { background: rgba(48,164,108,.18); color: #5fd49a; }
   .dl .st.error { background: rgba(229,72,77,.18); color: #ff8b8b; }
-  .dl .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .dl .bar > div { height: 100%; background: var(--warn); transition: width .5s; }
-  .dl.done .bar > div { background: var(--ok); }
+  .dl .pbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .dl .pbar > div { height: 100%; background: var(--warn); transition: width .5s; }
+  .dl.done .pbar > div { background: var(--ok); }
   .dl .stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
   .dl .stats b { color: var(--text); font-weight: 600; }
   .dl .err { color: #ff8b8b; font-size: 13px; }
@@ -82,7 +82,7 @@
       el('div', {className: 'top'},
         el('div', {className: 'name'}, name),
         el('span', {className: 'st ' + d.state, textContent: d.state_label})),
-      el('div', {className: 'bar'}, el('div', {style: `width:${d.progress}%`})),
+      el('div', {className: 'pbar'}, el('div', {style: `width:${d.progress}%`})),
       el('div', {className: 'stats'},
         el('span', {}, el('b', {textContent: d.progress.toFixed(1) + '%'}), ` · ${fmt(d.downloaded)} / ${d.total_size ? fmt(d.total_size) : '?'}`),
         el('span', {textContent: `⬇ ${fmt(d.dl_rate)}/s`}),
