@@ -1,0 +1,126 @@
+{% extends "movies/base.html" %}
+{% block title %}ดาวน์โหลด — Movie Home{% endblock %}
+{% block content %}
+<style>
+  .dhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .dhead h1 { margin: 0; font-size: 24px; margin-right: auto; }
+  .dhead .meta { color: var(--muted); font-size: 13px; }
+  .alive { font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+  .alive.on { background: rgba(48,164,108,.18); color: #5fd49a; }
+  .alive.off { background: rgba(229,72,77,.18); color: #ff8b8b; }
+  .warn { background: var(--panel); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
+  .warn code { background: #0b0d10; padding: 2px 6px; border-radius: 4px; }
+  .dl { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+        display: flex; flex-direction: column; gap: 8px; }
+  .dl .top { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .dl .name { font-weight: 700; word-break: break-all; flex: 1; min-width: 200px; }
+  .dl .name a:hover { text-decoration: underline; }
+  .dl .st { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); white-space: nowrap; }
+  .dl .st.downloading, .dl .st.metadata, .dl .st.checking { background: rgba(245,165,36,.18); color: var(--warn); }
+  .dl .st.seeding, .dl .st.finished { background: rgba(48,164,108,.18); color: #5fd49a; }
+  .dl .st.error { background: rgba(229,72,77,.18); color: #ff8b8b; }
+  .dl .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .dl .bar > div { height: 100%; background: var(--warn); transition: width .5s; }
+  .dl.done .bar > div { background: var(--ok); }
+  .dl .stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .dl .stats b { color: var(--text); font-weight: 600; }
+  .dl .err { color: #ff8b8b; font-size: 13px; }
+  .dl .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dl .acts button { padding: 5px 12px; font-size: 13px; }
+  .addform { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .addform input { flex: 1; min-width: 240px; }
+  #addmsg { font-size: 13px; margin: -10px 0 16px; }
+  #addmsg.err { color: #ff8b8b; }
+</style>
+
+<div class="dhead">
+  <h1>⤓ ดาวน์โหลด</h1>
+  <span class="meta">บันทึกที่ <code>{{ download_dir }}</code></span>
+  <span id="alive" class="alive"></span>
+</div>
+<form class="addform" id="addform">
+  <input type="text" name="magnet" placeholder="วางลิงก์ magnet:?xt=urn:btih:... ที่นี่" required autocomplete="off">
+  <button class="btn">⤓ เพิ่มดาวน์โหลด</button>
+</form>
+<p id="addmsg" hidden></p>
+<div id="warn" class="warn" hidden>
+  ⚠ ตัวโหลดไม่ได้ทำงาน — ดับเบิลคลิก <code>web.bat</code> ใหม่ (จะเปิดตัวโหลดให้ด้วย) หรือรัน
+  <code>.venv\Scripts\python.exe manage.py downloader</code> · ระหว่างนี้คิวยังอยู่ครบ เปิดแล้วจะโหลดต่อจากเดิม
+</div>
+<div id="list"></div>
+<p id="empty" class="empty" hidden>ยังไม่มีรายการ — วางลิงก์ magnet ในช่องด้านบน โหลดเสร็จแล้วหนังจะขึ้นในหน้า "หนังทั้งหมด" เอง</p>
+
+<script>
+(() => {
+  const csrf = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+  const list = document.getElementById('list');
+  const fmt = n => { const u = ['B','KB','MB','GB','TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + u[i]; };
+  const fmtEta = s => s == null ? '–' : s >= 86400 ? Math.floor(s/86400) + ' วัน' : s >= 3600 ? Math.floor(s/3600) + ' ชม. ' + Math.floor(s%3600/60) + ' น.' : Math.floor(s/60) + ' น. ' + (s%60) + ' วิ';
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); kids.forEach(k => n.append(k)); return n; };
+
+  async function act(id, action, confirmText) {
+    if (confirmText && !window.__confirmed?.[id + action]) {
+      (window.__confirmed ||= {})[id + action] = true;  // กดซ้ำอีกครั้งเพื่อยืนยัน
+      return refresh(`กดปุ่มเดิมอีกครั้งเพื่อยืนยัน: ${confirmText}`, id);
+    }
+    const r = await fetch(`{% url 'downloads' %}${id}/${action}/`, {method: 'POST', headers: {'X-CSRFToken': csrf}});
+    const data = await r.json().catch(() => ({}));
+    if (data.error) alert(data.error);
+    refresh();
+  }
+
+  function row(d, note) {
+    const done = ['seeding', 'finished'].includes(d.state);
+    const name = d.movie_url ? el('a', {href: d.movie_url, textContent: d.name}) : d.name;
+    // โหลดเสร็จและหยุดแชร์แล้ว ไม่ต้องมีปุ่มโหลดต่อ (กดไปก็แค่กลับไปแชร์)
+    const pauseBtn = d.state === 'finished'
+      ? el('span', {className: 'st finished', textContent: '✓ โหลดเสร็จ หยุดแชร์แล้ว'})
+      : d.paused
+        ? el('button', {className: 'btn', textContent: '▶ โหลดต่อ', onclick: () => act(d.id, 'resume')})
+        : el('button', {className: 'btn ghost', textContent: d.state === 'seeding' ? '⏸ หยุดแชร์' : '⏸ หยุด', onclick: () => act(d.id, 'pause')});
+    return el('div', {className: 'dl' + (done ? ' done' : '')},
+      el('div', {className: 'top'},
+        el('div', {className: 'name'}, name),
+        el('span', {className: 'st ' + d.state, textContent: d.state_label})),
+      el('div', {className: 'bar'}, el('div', {style: `width:${d.progress}%`})),
+      el('div', {className: 'stats'},
+        el('span', {}, el('b', {textContent: d.progress.toFixed(1) + '%'}), ` · ${fmt(d.downloaded)} / ${d.total_size ? fmt(d.total_size) : '?'}`),
+        el('span', {textContent: `⬇ ${fmt(d.dl_rate)}/s`}),
+        el('span', {textContent: `⬆ ${fmt(d.ul_rate)}/s (แชร์ไป ${fmt(d.uploaded)})`}),
+        el('span', {textContent: `เพียร์ ${d.peers} (seed ${d.seeds})`}),
+        ...(done ? [] : [el('span', {textContent: `เหลือ ${fmtEta(d.eta)}`})])),
+      ...(d.error ? [el('div', {className: 'err', textContent: '⚠ ' + d.error})] : []),
+      ...(note ? [el('div', {className: 'err', textContent: note})] : []),
+      el('div', {className: 'acts'},
+        pauseBtn,
+        el('button', {className: 'btn ghost', textContent: 'เลิกโหลด (เก็บไฟล์)', onclick: () => act(d.id, 'remove', 'เลิกโหลด เก็บไฟล์ไว้')}),
+        el('button', {className: 'btn danger', textContent: '🗑 ลบ + ไฟล์ลงถังขยะ', onclick: () => act(d.id, 'remove_data', 'ลบและย้ายไฟล์ลงถังขยะ')})));
+  }
+
+  async function refresh(note, noteId) {
+    try {
+      const data = await (await fetch('{% url "downloads_status" %}')).json();
+      const a = document.getElementById('alive');
+      a.className = 'alive ' + (data.alive ? 'on' : 'off');
+      a.textContent = data.alive ? '● ตัวโหลดทำงานอยู่' : '● ตัวโหลดไม่ได้ทำงาน';
+      document.getElementById('warn').hidden = data.alive;
+      document.getElementById('empty').hidden = data.items.length > 0;
+      list.replaceChildren(...data.items.map(d => row(d, d.id === noteId ? note : '')));
+    } catch (e) { /* เซิร์ฟเวอร์รีสตาร์ต — รอบหน้าลองใหม่ */ }
+  }
+  document.getElementById('addform').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target, msg = document.getElementById('addmsg');
+    const r = await fetch('{% url "download_add" %}', {method: 'POST', body: new FormData(form), headers: {'X-CSRFToken': csrf}});
+    const data = await r.json().catch(() => ({error: 'เซิร์ฟเวอร์ไม่ตอบ'}));
+    msg.hidden = false;
+    msg.className = data.error ? 'err' : 'meta';
+    msg.textContent = data.error || (data.created ? '✓ เพิ่มแล้ว' : 'มีในรายการอยู่แล้ว');
+    if (!data.error) form.reset();
+    refresh();
+  });
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+})();
+</script>
+{% endblock %}

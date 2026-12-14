@@ -1,0 +1,56 @@
+{% extends "movies/base.html" %}
+{% block content %}
+<style>
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .pill { padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+          color: var(--muted); font-size: 14px; }
+  .pill.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .pill.small { padding: 3px 11px; font-size: 13px; }
+  .pill.small.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .sortsel { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .notice { background: var(--panel); border-left: 4px solid var(--warn); padding: 10px 14px; border-radius: 8px;
+            margin-bottom: 16px; font-size: 14px; }
+  .notice code { background: #0b0d10; padding: 1px 6px; border-radius: 4px; }
+</style>
+
+{% if no_dirs %}
+<div class="notice">ยังไม่ได้ตั้งโฟลเดอร์หนัง — เปิดไฟล์ <code>.env</code> แล้วใส่ <code>MOVIE_DIRS=D:\Movies</code> (โฟลเดอร์ที่เก็บหนัง) แล้วเปิดเว็บใหม่</div>
+{% endif %}
+{% if not tmdb_enabled %}
+<div class="notice">ยังไม่ได้ใส่ <code>TMDB_API_KEY</code> ใน <code>.env</code> — จะไม่มีโปสเตอร์/เรื่องย่อจาก TMDB (สมัครฟรีที่ themoviedb.org → Settings → API)</div>
+{% elif tmdb_error %}
+<div class="notice">หาข้อมูลจาก TMDB ไม่ได้: {{ tmdb_error }}</div>
+{% elif meta_busy %}
+<div class="notice" style="border-left-color: var(--ok)">กำลังหาโปสเตอร์และข้อมูลหนังเบื้องหลัง… รีเฟรชหน้าเพื่อดูผล</div>
+{% endif %}
+
+<div class="toolbar">
+  {% for key, label, count in tabs %}
+    <a class="pill{% if key == tab %} on{% endif %}" href="?tab={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if genre %}&genre={{ genre|urlencode }}{% endif %}{% if sort != 'new' %}&sort={{ sort }}{% endif %}">{{ label }} ({{ count }})</a>
+  {% endfor %}
+  <div class="sortsel">
+    {% for key, label in sorts %}
+      <a class="pill small{% if key == sort %} on{% endif %}" href="?{% if sort_base %}{{ sort_base }}&{% endif %}sort={{ key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if genres %}
+<div class="toolbar">
+  <a class="pill small{% if not genre %} on{% endif %}" href="?{{ genre_base }}">ทุกแนว</a>
+  {% for g, n in genres %}
+    <a class="pill small{% if g == genre %} on{% endif %}" href="?{% if genre_base %}{{ genre_base }}&{% endif %}genre={{ g|urlencode }}">{{ g }} ({{ n }})</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if q %}<p class="meta">ผลค้นหา "{{ q }}" — {{ movies|length }} เรื่อง · <a href="{% url 'movie_list' %}" style="text-decoration: underline">ล้าง</a></p>{% endif %}
+
+{% if movies %}
+  {% include "movies/_movie_grid.html" %}
+{% elif q or genre %}
+  <p class="empty">ไม่พบหนังที่ตรงกับเงื่อนไข</p>
+{% else %}
+  <p class="empty">ยังไม่มีหนังในคลัง — วางไฟล์หนังไว้ในโฟลเดอร์หนัง แล้วกด "อัปเดตคลัง" หรือเพิ่ม magnet ที่หน้า "ดาวน์โหลด"</p>
+{% endif %}
+{% endblock %}

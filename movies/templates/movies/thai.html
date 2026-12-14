@@ -1,0 +1,117 @@
+{% extends "movies/base.html" %}
+{% block title %}หนังไทย — Movie Home{% endblock %}
+{% block content %}
+<style>
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .toolbar h1 { font-size: 22px; margin: 0 12px 0 0; }
+  .pill { padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+          color: var(--muted); font-size: 14px; }
+  .pill.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .pill.small { padding: 3px 11px; font-size: 13px; }
+  .pill.small.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .notice { background: var(--panel); border-left: 4px solid var(--warn); padding: 10px 14px; border-radius: 8px;
+            margin-bottom: 16px; font-size: 14px; }
+  .notice code { background: #0b0d10; padding: 1px 6px; border-radius: 4px; }
+  .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 20px; }
+  .mgrid .card { border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; text-align: left;
+                 transition: transform .15s; background: none; border: 0; padding: 0; color: inherit; font: inherit;
+                 cursor: pointer; }
+  .mgrid .card:hover { transform: translateY(-4px); }
+  .mgrid .card .poster-box { border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .mgrid .card .owned { position: absolute; top: 8px; right: 8px; }
+  .mgrid .card .info { padding: 8px 2px 4px; display: flex; flex-direction: column; gap: 4px; }
+  .mgrid .card .t { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical; line-height: 1.35; }
+  .mgrid .card .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .yearsel { background: var(--panel); border: 1px solid var(--line); color: var(--text); padding: 4px 10px;
+             border-radius: 999px; font: inherit; font-size: 13px; }
+  .credit { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
+  .credit a { text-decoration: underline; }
+  dialog.film { width: min(680px, calc(100vw - 32px)); padding: 0; }
+  dialog.film .body { display: flex; gap: 16px; padding: 18px 22px 20px; }
+  dialog.film .body img { width: 140px; border-radius: 8px; align-self: flex-start;
+                          box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  dialog.film .ov { margin: 10px 0 14px; max-height: 40vh; overflow: auto; }
+  dialog.film .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    dialog.film .body img { display: none; }
+  }
+</style>
+
+<div class="toolbar">
+  <h1>🇹🇭 หนังไทย</h1>
+  {% for y in recent_years %}
+    <a class="pill small{% if y == year %} on{% endif %}" href="?year={{ y }}">{{ y }}</a>
+  {% endfor %}
+  <select class="yearsel" onchange="location.search = '?year=' + this.value" title="ปีอื่น ๆ (พ.ศ.)">
+    {% for y in all_years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>พ.ศ. {{ y }}</option>{% endfor %}
+  </select>
+</div>
+<p class="meta">หนังไทยที่ออกฉายในปี พ.ศ. {{ year }} ({{ year|add:"-543" }}){% if films %} — {{ films|length }} เรื่อง{% endif %}</p>
+
+{% if error %}
+  <div class="notice">ดึงรายการจากวิกิพีเดียไม่ได้: {{ error }}</div>
+{% elif not films %}
+  <p class="empty">วิกิพีเดียยังไม่มีรายชื่อหนังไทยของปี พ.ศ. {{ year }}</p>
+{% else %}
+  <div class="mgrid">
+    {% for f in films %}
+    <button type="button" class="card" data-i="{{ forloop.counter0 }}" title="{{ f.en_title }}">
+      <div class="poster-box">
+        {% if f.poster %}<img src="{{ f.poster }}" alt="{{ f.title }}" loading="lazy" referrerpolicy="no-referrer">
+        {% else %}<div class="ph">{{ f.title|truncatechars:50 }}</div>{% endif %}
+        {% if f.movie_pk %}<span class="badge ok owned">มีในคลัง</span>{% endif %}
+      </div>
+      <div class="info">
+        <div class="t">{{ f.title }}</div>
+        <div class="sub">{{ f.en_title|default:f.year }}</div>
+      </div>
+    </button>
+    {% endfor %}
+  </div>
+
+  <p class="credit">ข้อมูลและโปสเตอร์จาก <a href="https://th.wikipedia.org/" target="_blank" rel="noopener">วิกิพีเดีย</a> (เนื้อหาใช้สัญญาอนุญาต CC BY-SA)</p>
+
+  {{ films|json_script:"films-data" }}
+  <dialog class="box film" id="film">
+    <div class="body">
+      <img alt="">
+      <div style="flex: 1; min-width: 0">
+        <h3></h3>
+        <div class="meta"></div>
+        <p class="ov"></p>
+        <div class="acts">
+          <a class="btn watch" href="#">▶ ดูหนังเรื่องนี้</a>
+          <a class="btn ghost wiki" href="#" target="_blank" rel="noopener">อ่านต่อที่วิกิพีเดีย ↗</a>
+          <button class="btn ghost" type="button" onclick="this.closest('dialog').close()">ปิด</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    (() => {
+      const films = JSON.parse(document.getElementById('films-data').textContent);
+      const dlg = document.getElementById('film');
+      const detailUrl = "{% url 'movie_detail' 0 %}";
+      document.querySelectorAll('.mgrid .card').forEach(card => card.addEventListener('click', () => {
+        const f = films[card.dataset.i];
+        const img = dlg.querySelector('img');
+        img.style.visibility = f.poster ? '' : 'hidden';
+        if (f.poster) img.src = f.poster;
+        dlg.querySelector('h3').textContent = f.title;
+        dlg.querySelector('.meta').textContent = [
+          f.en_title, `พ.ศ. ${f.be_year} (${f.year})`,
+        ].filter(Boolean).join(' · ');
+        dlg.querySelector('.ov').textContent = f.overview || 'ยังไม่มีเรื่องย่อ';
+        const watch = dlg.querySelector('.watch');
+        watch.style.display = f.movie_pk ? '' : 'none';
+        if (f.movie_pk) watch.href = detailUrl.replace('/0/', `/${f.movie_pk}/`);
+        dlg.querySelector(".wiki").href = f.url;
+        dlg.showModal();
+      }));
+      dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    })();
+  </script>
+{% endif %}
+{% endblock %}

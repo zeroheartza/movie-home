@@ -1,0 +1,44 @@
+# รัน: docker compose up -d --build      เปิดเว็บ: http://localhost:8001
+# ค่าของเครื่องนี้อยู่ในไฟล์ .env — ใน Docker ใช้โฟลเดอร์หนังได้ 1 โฟลเดอร์ (MOVIE_DIRS ตัวเดียว)
+# BitTorrent (BT_SYNC) ใช้ได้เฉพาะตอนรันด้วย web.bat บน Windows
+
+x-app: &app
+  image: movie_web:latest
+  restart: unless-stopped
+  environment:
+    DATA_DIR: /app/data                 # DB / โปสเตอร์ / resume ของตัวโหลด (อยู่ใน volume)
+    MOVIE_DIRS: /data/movies
+    DOWNLOAD_DIR: /data/movies
+    BT_SYNC: '0'
+    TMDB_API_KEY: '${TMDB_API_KEY:-}'
+    TMDB_LANGUAGE: '${TMDB_LANGUAGE:-th-TH}'
+    ALLOWED_HOSTS: '*'
+    DJANGO_DEBUG: '0'
+    DJANGO_SECRET_KEY: '${DJANGO_SECRET_KEY:-}'
+    SEED_RATIO_LIMIT: '${SEED_RATIO_LIMIT:-0}'
+    DOWNLOADER_PORT: '6882'
+    TZ: Asia/Bangkok
+  volumes:
+    - appdata:/app/data
+    - ${MOVIE_DIRS}:/data/movies
+
+services:
+  web:
+    <<: *app
+    build: .
+    ports:
+      - "${WEB_PORT:-8001}:8000"
+
+  downloader:
+    <<: *app
+    pull_policy: never                  # ใช้ image ที่ web build ไว้
+    command: ["python", "manage.py", "downloader"]
+    ports:
+      - "6882:6882/tcp"
+      - "6882:6882/udp"
+    depends_on:
+      - web
+    stop_grace_period: 30s              # ให้เวลาบันทึก resume ก่อนปิด
+
+volumes:
+  appdata:

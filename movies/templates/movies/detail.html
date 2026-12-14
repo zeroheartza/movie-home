@@ -1,0 +1,295 @@
+{% extends "movies/base.html" %}
+{% block title %}{{ movie.display_title }} — Movie Home{% endblock %}
+{% block content %}
+<style>
+  .hero { position: relative; margin: -20px -20px 24px; padding: 32px 20px; overflow: hidden; }
+  .hero .bg { position: absolute; inset: 0; background-size: cover; background-position: center top; opacity: .28;
+              filter: blur(2px); }
+  .hero .bg::after { content: ''; position: absolute; inset: 0;
+                     background: linear-gradient(to bottom, rgba(13,15,20,.3), var(--bg) 95%); }
+  .detail { position: relative; display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 32px; align-items: start; }
+  .detail .poster-box { border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .detail h1 { margin: 0 0 4px; font-size: 32px; line-height: 1.2; }
+  .detail .orig { color: var(--muted); margin-bottom: 12px; }
+  .facts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .facts .star { color: var(--accent); font-weight: 700; }
+  .overview { max-width: 760px; margin: 0 0 20px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; margin: 20px 0; font-size: 13px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; word-break: break-all; }
+  .player { margin-bottom: 32px; }
+  .player video { width: 100%; max-height: 78vh; background: #000; border-radius: 12px; display: block; }
+  .player video::cue { background: rgba(0,0,0,.6); color: #fff; font-size: 1.15em;
+                       font-family: "Segoe UI", Tahoma, "Noto Sans Thai", sans-serif; }
+  .vid-err { background: var(--panel); border-left: 4px solid var(--warn); padding: 10px 14px; border-radius: 8px; }
+  .sublist { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
+  .subchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border-radius: 999px;
+             background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+  .subchip button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px;
+                    width: 22px; height: 22px; border-radius: 50%; }
+  .subchip button:hover { background: var(--danger); color: #fff; }
+  .files { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .file { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 8px; }
+  .file.on { border-color: #3a3f4b; }
+  .file .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .btn, .files .actions .btn { padding: 6px 12px; font-size: 13px; }
+  dialog.wide { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
+  .list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .row { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; }
+  .row img, .row .noimg { width: 54px; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px; background: #1d212b; flex: none; }
+  .row .t { flex: 1; min-width: 0; }
+  .row .t b { word-break: break-word; }
+  .row .t p { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow: hidden; display: -webkit-box;
+              -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .row .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+  .row .tag.th { background: rgba(48,164,108,.18); color: #5fd49a; }
+  .row .tag.tr { background: rgba(245,165,36,.18); color: var(--warn); }
+  .status { color: var(--muted); padding: 14px 0; text-align: center; }
+  .searchrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .searchrow input[type=text] { flex: 1; min-width: 180px; }
+  .searchrow input[type=number] { width: 100px; }
+  @media (max-width: 700px) {
+    .detail { grid-template-columns: 1fr; }
+    .detail .poster-box { max-width: 240px; }
+    .hero { margin: -12px -12px 20px; padding: 20px 12px; }
+  }
+</style>
+
+<section class="hero">
+  {% if movie.backdrop %}<div class="bg" style="background-image: url('{{ movie.backdrop.url }}')"></div>{% endif %}
+  <div class="detail">
+    {% include "movies/_poster.html" %}
+    <div>
+      <h1>{{ movie.title }}</h1>
+      {% if movie.original_title and movie.original_title != movie.title %}<div class="orig">{{ movie.original_title }}</div>{% endif %}
+      <div class="facts">
+        {% if movie.year %}<span>{{ movie.year }}</span>{% endif %}
+        {% if movie.runtime %}<span class="meta">· {{ movie.runtime }} นาที</span>{% endif %}
+        {% if movie.rating %}<span class="star">★ {{ movie.rating|floatformat:1 }}/10</span>{% endif %}
+        {% for g in movie.genre_list %}<a class="badge" href="{% url 'movie_list' %}?genre={{ g|urlencode }}">{{ g }}</a>{% endfor %}
+        {% if movie.finished %}<span class="badge ok">พร้อมดู</span>
+        {% else %}<span class="badge dl">กำลังโหลด {{ movie.percent|default:0|floatformat:1 }}%</span>{% endif %}
+      </div>
+      {% if movie.overview %}<p class="overview">{{ movie.overview }}</p>
+      {% elif not movie.meta_tried and tmdb_enabled %}<p class="overview meta">กำลังหาข้อมูลเรื่องนี้…</p>{% endif %}
+
+      <div class="actions">
+        {% if current and current.playable %}<a class="btn" href="#player" onclick="setTimeout(() => document.getElementById('vid').play(), 50)">▶ ดูเลย</a>{% endif %}
+        {% if tmdb_enabled %}
+        <button class="btn ghost" type="button" id="tmdb-open">✎ ข้อมูลไม่ถูก? เลือกเรื่องใหม่</button>
+        {% endif %}
+        <form method="post" action="{% url 'refetch' movie.pk %}">
+          {% csrf_token %}
+          <button class="btn ghost" onclick="this.textContent='กำลังหา...'">{% if tmdb_enabled %}⟳ หาข้อมูลใหม่{% else %}🎞 ตัดเฟรมเป็นโปสเตอร์{% endif %}</button>
+        </form>
+        <form method="post" action="{% url 'upload_poster' movie.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="file" name="poster" id="poster-file" accept="image/*" hidden onchange="if (this.files.length) this.form.submit()">
+          <button class="btn ghost" type="button" onclick="document.getElementById('poster-file').click()">🖼 อัปโหลดโปสเตอร์</button>
+        </form>
+        <button class="btn danger" type="button" onclick="document.getElementById('del').showModal()">🗑 ลบ</button>
+      </div>
+
+      <dl>
+        <dt>ไฟล์</dt><dd>{{ movie.name }}</dd>
+        <dt>ที่อยู่</dt><dd><code>{{ movie.path }}</code></dd>
+        <dt>ขนาด</dt><dd>{{ movie.downloaded|filesizeformat }}</dd>
+        <dt>เพิ่มเมื่อ</dt><dd>{{ movie.added_on|date:"j M Y H:i"|default:"-" }}</dd>
+        <dt>โปสเตอร์</dt><dd>{{ movie.get_poster_source_display|default:"ไม่มี" }}</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+{% if current %}
+<section class="player" id="player">
+  {% if current.playable %}
+  <video id="vid" controls preload="metadata" src="{% url 'stream_video' movie.pk current.idx %}"
+         {% if movie.backdrop %}poster="{{ movie.backdrop.url }}"{% endif %}>
+    {% for s in current.subs %}
+    <track kind="subtitles" src="{% url 'subtitle' movie.pk current.idx s.sidx %}" label="{{ s.label }}"
+           {% if s.lang %}srclang="{{ s.lang }}"{% endif %}{% if forloop.first %} default{% endif %}>
+    {% endfor %}
+  </video>
+  {% if current.subs %}
+  <div class="sublist">
+    <span class="meta">💬 ซับ:</span>
+    {% for s in current.subs %}
+    <form method="post" action="{% url 'subtitle_delete' movie.pk current.idx s.sidx %}" class="subchip"
+          onsubmit="return confirm('เอาซับ &quot;{{ s.label|escapejs }}&quot; ออก?\nไฟล์จะถูกย้ายลงถังขยะ (กู้คืนได้)')">
+      {% csrf_token %}
+      <span>{{ s.label }}</span>
+      <button type="submit" title="เอาซับนี้ออก">✕</button>
+    </form>
+    {% endfor %}
+    <span class="meta">— เปิด/ปิด/เปลี่ยนซับได้ที่ปุ่ม CC หรือ ⋮ ในตัวเล่น</span>
+  </div>
+  {% endif %}
+  <p id="vid-err" class="vid-err" hidden>เบราว์เซอร์เล่นไฟล์นี้ไม่ได้ (อาจเป็น codec HEVC/H.265 หรือเสียง AC3/DTS){% if is_local %} — กด "เปิดด้วยโปรแกรม" ด้านล่างแทน{% else %} — ลองเปิดบนคอมแทน{% endif %}</p>
+  {% else %}
+  <p class="vid-err">ไฟล์ชนิดนี้ ({{ current.name }}) เล่นในเบราว์เซอร์ไม่ได้{% if is_local %} — กด "เปิดด้วยโปรแกรม" ด้านล่าง{% endif %}</p>
+  {% endif %}
+  {% if not movie.finished %}<p class="meta">⚠ ยังโหลดไม่เสร็จ ({{ movie.percent|default:0|floatformat:1 }}%) เล่นได้เฉพาะช่วงที่โหลดมาแล้ว</p>{% endif %}
+
+  <div class="files">
+    {% for v in videos %}
+    <div class="file{% if v.idx == current.idx %} on{% endif %}">
+      <a class="fname" href="?v={{ v.idx }}#player" title="{{ v.name }}">{% if v.idx == current.idx %}▶ {% endif %}{{ v.name }}</a>
+      <span class="meta">{{ v.size|filesizeformat }}</span>
+      {% if is_local %}
+      <form method="post" action="{% url 'open_video' movie.pk v.idx %}">
+        {% csrf_token %}<button class="btn ghost">เปิดด้วยโปรแกรม</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn ghost" type="button" id="subcat-open">💬 หาซับไทย</button>
+      <form method="post" action="{% url 'subtitle_upload' movie.pk %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="v" value="{{ current.idx }}">
+        <input type="file" name="sub" id="sub-file" accept=".srt,.vtt" hidden
+               onchange="if (this.files.length) { document.getElementById('sub-up').textContent = 'กำลังอัปโหลด…'; this.form.submit(); }">
+        <button class="btn ghost" type="button" id="sub-up" onclick="document.getElementById('sub-file').click()">⬆ อัปโหลด .srt</button>
+      </form>
+      {% if is_local %}
+      <form method="post" action="{% url 'open_folder' movie.pk %}">
+        {% csrf_token %}<button class="btn ghost">📂 เปิดโฟลเดอร์</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% elif movie.path %}
+<p class="vid-err">ไม่พบไฟล์วิดีโอใน <code>{{ movie.path }}</code> (อาจถูกย้าย/ลบ หรือยังไม่เริ่มโหลด)</p>
+{% endif %}
+
+<dialog id="del" class="box">
+  <form method="post" action="{% url 'delete_movie' movie.pk %}">
+    {% csrf_token %}
+    <h3>ลบ "{{ movie.display_title }}"?</h3>
+    <p>เรื่องนี้จะหายจากเว็บ และไฟล์จะถูกย้ายไป <b>ถังขยะ</b> — กู้คืนได้</p>
+    {% if movie.path %}<p class="meta"><code>{{ movie.path }}</code></p>{% endif %}
+    <div class="actions">
+      <button class="btn danger" onclick="this.textContent='กำลังลบ...'">ลบเลย</button>
+      <button class="btn ghost" type="button" onclick="this.closest('dialog').close()">ยกเลิก</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="tmdb" class="box wide">
+  <h3>✎ เลือกหนังที่ถูกต้อง</h3>
+  <form class="searchrow" id="tmdb-form">
+    <input type="text" name="q" value="{{ guess_title }}" placeholder="ชื่อหนัง (อังกฤษจะเจอง่ายกว่า)" required>
+    <input type="number" name="year" value="{{ guess_year }}" placeholder="ปี" min="1900" max="2100">
+    <button class="btn">ค้นหา</button>
+  </form>
+  <div id="tmdb-body" class="list"></div>
+  <form method="post" action="{% url 'tmdb_set' movie.pk %}" id="tmdb-set" hidden>
+    {% csrf_token %}<input type="hidden" name="tmdb_id">
+  </form>
+  <div class="actions" style="margin-top: 14px"><button class="btn ghost" type="button" onclick="this.closest('dialog').close()">ปิด</button></div>
+</dialog>
+
+<dialog id="subcat" class="box wide">
+  <h3>💬 หาซับภาษาไทย</h3>
+  <p class="meta">ค้นจาก subtitlecat.com ด้วย "<span id="subcat-q">{{ guess_title }}</span>" —
+    ซับที่มีไทยอยู่แล้วจะโหลดมาเลย ถ้าไม่มีจะแปลเป็นไทยให้ (Google Translate)</p>
+  <div id="subcat-body" class="list"></div>
+  <div class="actions" style="margin-top: 14px"><button class="btn ghost" type="button" onclick="this.closest('dialog').close()">ปิด</button></div>
+</dialog>
+
+<script>
+(() => {
+  const csrf = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); kids.forEach(k => k != null && n.append(k)); return n; };
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+  // ---- เลือกหนังจาก TMDB ----
+  const tmdb = document.getElementById('tmdb');
+  if (tmdb) {
+    const body = document.getElementById('tmdb-body');
+    const status = t => body.replaceChildren(el('div', {className: 'status', textContent: t}));
+    async function search(e) {
+      e?.preventDefault();
+      const f = new FormData(document.getElementById('tmdb-form'));
+      status('กำลังค้นใน TMDB…');
+      try {
+        const data = await (await fetch(`{% url 'tmdb_lookup' movie.pk %}?${new URLSearchParams(f)}`)).json();
+        if (data.error) return status('ค้นไม่สำเร็จ: ' + data.error);
+        if (!data.results.length) return status('ไม่พบ — ลองพิมพ์ชื่อภาษาอังกฤษ หรือเอาปีออก');
+        body.replaceChildren(...data.results.map(r => el('div', {className: 'row'},
+          r.poster ? el('img', {src: r.poster, alt: ''}) : el('div', {className: 'noimg'}),
+          el('div', {className: 't'},
+            el('b', {textContent: r.title + (r.year ? ` (${r.year})` : '')}),
+            r.original_title && r.original_title !== r.title ? el('div', {className: 'meta', textContent: r.original_title}) : null,
+            el('p', {textContent: r.overview})),
+          el('button', {className: 'btn', type: 'button', textContent: 'เรื่องนี้', onclick: e => {
+            e.target.textContent = 'กำลังบันทึก…';
+            const form = document.getElementById('tmdb-set');
+            form.tmdb_id.value = r.id;
+            form.submit();
+          }}))));
+      } catch (err) { status('ค้นไม่สำเร็จ: ' + err); }
+    }
+    document.getElementById('tmdb-form').addEventListener('submit', search);
+    document.getElementById('tmdb-open')?.addEventListener('click', () => {
+      tmdb.showModal();
+      if (!body.children.length) search();
+    });
+  }
+
+  // ---- ซับจาก subtitlecat ----
+  const dlg = document.getElementById('subcat');
+  const subBody = document.getElementById('subcat-body');
+  const subStatus = t => subBody.replaceChildren(el('div', {className: 'status', textContent: t}));
+  let loaded = false;
+  async function install(btn, r) {
+    subBody.querySelectorAll('button').forEach(b => b.disabled = true);
+    btn.textContent = r.has_thai ? 'กำลังโหลด…' : 'กำลังแปลเป็นไทย… (อาจใช้ 10-30 วิ)';
+    const form = new FormData();
+    form.append('url', r.url);
+    form.append('v', '{{ current.idx|default:0 }}');
+    try {
+      const res = await fetch('{% url "subcat_install" movie.pk %}', {method: 'POST', body: form, headers: {'X-CSRFToken': csrf}});
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      btn.textContent = '✓ ติดตั้งแล้ว — กำลังเปิดใหม่…';
+      setTimeout(() => location.reload(), 600);
+    } catch (e) {
+      btn.textContent = 'ไม่สำเร็จ: ' + e.message;
+      subBody.querySelectorAll('button').forEach(b => b.disabled = false);
+    }
+  }
+  document.getElementById('subcat-open')?.addEventListener('click', async () => {
+    dlg.showModal();
+    if (loaded) return;
+    subStatus('กำลังค้นใน subtitlecat…');
+    try {
+      const data = await (await fetch('{% url "subcat_search" movie.pk %}')).json();
+      if (data.error) return subStatus('ค้นไม่สำเร็จ: ' + data.error);
+      if (!data.results.length) return subStatus(`ไม่พบซับของ "${data.query}" บน subtitlecat`);
+      loaded = true;
+      subBody.replaceChildren(...data.results.map(r => el('div', {className: 'row'},
+        el('div', {className: 't'},
+          el('b', {textContent: r.title}),
+          el('div', {className: 'meta'},
+            r.has_thai ? el('span', {className: 'tag th', textContent: '✓ มีภาษาไทย'})
+                       : el('span', {className: 'tag tr', textContent: r.has_english ? 'แปลไทยจากอังกฤษ' : 'แปลไทยจากต้นฉบับ'}),
+            ` ${r.size} · ⤓ ${r.downloads} · ${r.languages} ภาษา`)),
+        el('button', {className: 'btn', type: 'button', textContent: 'ใช้อันนี้', onclick: e => install(e.target, r)}))));
+    } catch (e) { subStatus('ค้นไม่สำเร็จ: ' + e); }
+  });
+
+  // ---- ตัวเล่น ----
+  const vid = document.getElementById('vid');
+  if (vid) {
+    const showErr = () => { document.getElementById('vid-err').hidden = false; };
+    vid.addEventListener('error', showErr);
+    vid.addEventListener('loadedmetadata', () => { if (!vid.videoWidth) showErr(); });  // HEVC: ไม่มีภาพ
+  }
+})();
+</script>
+{% endblock %}

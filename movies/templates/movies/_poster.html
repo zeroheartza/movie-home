@@ -1,0 +1,8 @@
+<div class="poster-box">
+  {% if movie.poster %}
+    <img src="{{ movie.poster.url }}" alt="{{ movie.title }}" loading="lazy">
+  {% else %}
+    <div class="ph">{{ movie.title|truncatechars:50 }}</div>
+  {% endif %}
+  {% if movie.rating and show_rating %}<span class="rate">★ {{ movie.rating|floatformat:1 }}</span>{% endif %}
+</div>

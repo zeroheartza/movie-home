@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Movie Home{% endblock %}</title>
+<style>
+  :root {
+    --bg: #0d0f14; --panel: #171a22; --line: #262a35; --text: #eceef2; --muted: #8d93a3;
+    --accent: #f5c518; --accent-ink: #1a1500; --ok: #30a46c; --warn: #f5a524; --danger: #e5484d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 "Segoe UI", Tahoma, "Noto Sans Thai", sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(13,15,20,.92);
+           backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1400px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 16px;
+         align-items: center; flex-wrap: wrap; }
+  .logo { font-weight: 800; font-size: 19px; letter-spacing: .2px; }
+  .logo span { color: var(--accent); }
+  .mainnav { display: flex; gap: 4px; margin-right: auto; }
+  .mainnav a { padding: 6px 12px; border-radius: 8px; color: var(--muted); }
+  .mainnav a:hover { color: var(--text); }
+  .mainnav a.on { color: var(--text); background: var(--panel); }
+  .navbadge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--ok);
+              color: #fff; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; }
+  .navbadge.off { background: var(--danger); }
+  main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  input[type=search], input[type=text], input[type=number], input[type=file] {
+         background: var(--panel); border: 1px solid var(--line);
+         color: var(--text); padding: 8px 12px; border-radius: 8px; font: inherit; }
+  input[type=search] { width: 260px; }
+  .btn { background: var(--accent); color: var(--accent-ink); border: 0; padding: 8px 14px; border-radius: 8px;
+         font: inherit; font-weight: 600; cursor: pointer; display: inline-block; }
+  .btn.ghost { background: var(--panel); border: 1px solid var(--line); color: var(--text); font-weight: 400; }
+  .btn.danger { background: transparent; border: 1px solid var(--danger); color: #ff8b8b; font-weight: 400; }
+  .btn.danger:hover { background: var(--danger); color: #fff; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .msgs { list-style: none; padding: 0; margin: 0 0 16px; }
+  .msgs li { padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; background: var(--panel);
+             border-left: 4px solid var(--ok); }
+  .msgs li.error { border-left-color: var(--danger); }
+  .msgs li.warning { border-left-color: var(--warn); }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+           background: var(--line); color: var(--muted); }
+  .badge.ok { background: rgba(48,164,108,.18); color: #5fd49a; }
+  .badge.dl { background: rgba(245,165,36,.18); color: var(--warn); }
+  .progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--warn); }
+  .poster-box { position: relative; aspect-ratio: 2 / 3; background: #1d212b; overflow: hidden; }
+  .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .poster-box .ph { position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+                    padding: 14px; color: var(--muted); font-weight: 700; font-size: 17px; }
+  .poster-box .rate { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.75); color: var(--accent);
+                      font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  dialog.box { width: min(560px, calc(100vw - 32px)); background: var(--panel); color: var(--text);
+               border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  dialog.box::backdrop { background: rgba(0,0,0,.65); }
+  dialog.box h3 { margin: 0 0 8px; }
+  @media (max-width: 640px) {
+    .bar { padding: 10px 12px; gap: 10px; }
+    .bar form.find { flex: 1 1 100%; order: 3; }
+    input[type=search] { width: 100%; }
+    .sync-label { display: none; }
+    main { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="{% url 'movie_list' %}">🎬 Movie<span> Home</span></a>
+    {% with name=request.resolver_match.url_name %}
+    <nav class="mainnav">
+      <a href="{% url 'movie_list' %}" class="{% if name == 'movie_list' or name == 'movie_detail' %}on{% endif %}">หนังทั้งหมด</a>
+      <a href="{% url 'thai_movies' %}" class="{% if name == 'thai_movies' %}on{% endif %}">🇹🇭 หนังไทย</a>
+      <a href="{% url 'downloads' %}" class="{% if name == 'downloads' %}on{% endif %}">⤓ ดาวน์โหลด{% if nav_downloading %} <span class="navbadge{% if not nav_downloader_alive %} off{% endif %}" title="{% if nav_downloader_alive %}กำลังโหลด{% else %}ตัวโหลดไม่ได้ทำงาน{% endif %}">{{ nav_downloading }}</span>{% endif %}</a>
+    </nav>
+    {% endwith %}
+    <form class="find" method="get" action="{% url 'movie_list' %}">
+      <input type="search" name="q" value="{{ q }}" placeholder="ค้นหาชื่อหนัง...">
+    </form>
+    <form method="post" action="{% url 'sync' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn ghost" type="submit" onclick="this.textContent='กำลังอัปเดต...'" title="สแกนโฟลเดอร์หนังใหม่">⟳<span class="sync-label"> อัปเดตคลัง</span></button>
+    </form>
+  </div>
+</header>
+<main>
+  {% if messages %}
+  <ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
